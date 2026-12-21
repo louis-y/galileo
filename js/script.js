@@ -1,5 +1,18 @@
 const siteRoot = new URL('../', document.currentScript.src);
 
+// Keep relative links and media tied to the page that supplied their markup.
+function resolvePageUrls(root, pageUrl) {
+  for (const element of root.querySelectorAll('[href], [src], [poster]')) {
+    for (const attribute of ['href', 'src', 'poster']) {
+      const value = element.getAttribute(attribute)?.trim();
+      if (!value || value.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(value)) continue;
+      element.setAttribute(attribute, new URL(value, pageUrl).href);
+    }
+  }
+}
+
+resolvePageUrls(document, location.href);
+
 const panel = document.querySelector('#contact-panel');
 const contactToggle = document.querySelector('#contact-toggle');
 let closeTimer;
@@ -121,7 +134,9 @@ async function fetchPage(url) {
   const response = await fetch(url.href, { cache: 'no-store' });
   if (!response.ok) throw new Error('Page unavailable');
   const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-  if (!doc.querySelector('main')) throw new Error('Missing page content');
+  const main = doc.querySelector('main');
+  if (!main) throw new Error('Missing page content');
+  resolvePageUrls(main, response.url || url.href);
   return doc;
 }
 history.scrollRestoration = 'manual';
